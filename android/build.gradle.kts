@@ -27,7 +27,49 @@ subprojects {
 }
 
 subprojects {
+    afterEvaluate {
+        if (project.hasProperty("android")) {
+            val android = project.extensions.getByName("android")
+            try {
+                val getNamespaceMethod = android.javaClass.getMethod("getNamespace")
+                val setNamespaceMethod = android.javaClass.getMethod("setNamespace", String::class.java)
+                
+                if (getNamespaceMethod.invoke(android) == null) {
+                    val defaultNamespace = if (project.name == "motion_sensors") {
+                        "com.github.aloisdeniel.motion_sensors"
+                    } else {
+                        // Fallback to a generic namespace based on project name
+                        "com.example.${project.name.replace("-", "_").replace(":", ".")}"
+                    }
+                    setNamespaceMethod.invoke(android, defaultNamespace)
+                    println("Setting fallback namespace for ${project.name}: $defaultNamespace")
+                }
+
+                // Force JVM 17 for Java
+                val compileOptions = android.javaClass.getMethod("getCompileOptions").invoke(android)
+                compileOptions.javaClass.getMethod("setSourceCompatibility", Object::class.java).invoke(compileOptions, JavaVersion.VERSION_17)
+                compileOptions.javaClass.getMethod("setTargetCompatibility", Object::class.java).invoke(compileOptions, JavaVersion.VERSION_17)
+                
+                // Force compileSdkVersion 36
+                android.javaClass.getMethod("setCompileSdkVersion", Int::class.javaPrimitiveType ?: Int::class.java).invoke(android, 36)
+            } catch (e: Exception) {
+                // Ignore if methods don't exist
+            }
+        }
+    }
+}
+
+subprojects {
     project.evaluationDependsOn(":app")
+}
+
+
+subprojects {
+    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
 }
 
 tasks.register<Delete>("clean") {
